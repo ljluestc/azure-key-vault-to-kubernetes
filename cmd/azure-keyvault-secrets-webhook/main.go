@@ -22,6 +22,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"fmt"
+	"io/ioutil"
 	"net/http"
 	"os"
 	"strconv"
@@ -323,7 +324,12 @@ func main() {
 	wg := new(sync.WaitGroup)
 	wg.Add(2)
 
-	config.registry = registry.NewRegistry(config.authType, config.credentialProvider)
+	var dockerConfigJSON []byte
+	dockerConfigPath := os.Getenv("DOCKER_CONFIG_JSON_PATH")
+	if dockerConfigPath != "" {
+		dockerConfigJSON, _ = ioutil.ReadFile(dockerConfigPath)
+	}
+	config.registry = registry.NewRegistry(config.authType, config.credentialProvider, dockerConfigJSON)
 
 	createHTTPEndpoint(wg, config.httpPort, config.useAuthService, config.authService)
 	createMTLSEndpoint(wg, config.mtlsPort, config.useAuthService, config.authService)

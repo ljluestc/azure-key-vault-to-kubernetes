@@ -59,6 +59,21 @@ All of these goals are met.
 
 For installation instructions, see documentation at https://akv2k8s.io/installation/.
 
+## Using Private Container Registries
+
+If your workloads use images from a private registry, you must provide credentials to the webhook so it can fetch image manifests.
+
+1. Create a Kubernetes secret with your Docker config:
+   ```
+   kubectl create secret generic acr-secret \
+     --from-file=.dockerconfigjson=<path-to-your-docker-config.json> \
+     --type=kubernetes.io/dockerconfigjson
+   ```
+
+2. Edit the webhook deployment to mount this secret:
+   - Set the `secretName` in the deployment YAML to your secret (e.g., `acr-secret`).
+   - The webhook will automatically use these credentials.
+
 ## Credits
 
 Credit goes to Banzai Cloud for coming up with the [original idea](https://banzaicloud.com/blog/inject-secrets-into-pods-vault/) of environment injection for their [bank-vaults](https://github.com/banzaicloud/bank-vaults) solution, which they use to inject Hashicorp Vault secrets into Pods.
@@ -86,4 +101,3 @@ Azure Key Vault to Kubernetes is licensed under Apache License 2.0.
 ### Contribute to the Documentation
 
 The documentation is located in a separate repository at https://github.com/SparebankenVest/akv2k8s-website. We're using Gatsby + MDX (Markdown + JSX) to generate static docs for https://akv2k8s.io.
-

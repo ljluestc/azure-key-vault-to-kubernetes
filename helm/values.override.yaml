@@ -1,0 +1,11 @@
+controller:
+  enabled: false
+
+addAzurePodIdentityException: true
+
+webhook:
+  imagePullSecrets:
+    - name: acr-secret
+  logLevel: debug
+# ...existing code...
+

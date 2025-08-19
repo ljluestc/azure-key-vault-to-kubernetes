@@ -1,0 +1,20 @@
+# ...existing code...
+spec:
+  containers:
+    - name: azure-keyvault-secrets-webhook
+      # ...existing code...
+      env:
+        - name: DOCKER_CONFIG_JSON_PATH
+          value: "/etc/dockerconfigjson/config.json"
+      volumeMounts:
+        - name: dockerconfigjson
+          mountPath: /etc/dockerconfigjson
+          readOnly: true
+  volumes:
+    - name: dockerconfigjson
+      secret:
+        secretName: acr-secret # <-- set to your imagePullSecret name
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+# ...existing code...

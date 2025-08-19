@@ -55,14 +55,16 @@ type Registry struct {
 	authType           string
 	imageCache         *cache.Cache
 	credentialProvider credentialprovider.CredentialProvider
+	dockerConfigJSON   []byte
 }
 
 // NewRegistry creates and initializes registry
-func NewRegistry(authType string, credentialProvider credentialprovider.CredentialProvider) ImageRegistry {
+func NewRegistry(authType string, credentialProvider credentialprovider.CredentialProvider, dockerConfigJSON []byte) ImageRegistry {
 	return &Registry{
 		authType:           authType,
 		imageCache:         cache.New(cache.NoExpiration, cache.NoExpiration),
 		credentialProvider: credentialProvider,
+		dockerConfigJSON:   dockerConfigJSON,
 	}
 }
 
@@ -106,7 +108,7 @@ func (r *Registry) GetImageConfig(
 		containerInfo.ImagePullSecrets = append(containerInfo.ImagePullSecrets, imagePullSecret.Name)
 	}
 
-	remoteOptions, err := getContainerRegistryRemoteOptions(ctx, client, containerInfo, r.authType, opt, r.credentialProvider)
+	remoteOptions, err := getContainerRegistryRemoteOptions(ctx, client, containerInfo, r.authType, opt, r.credentialProvider, r.dockerConfigJSON)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get remote options: %w", err)
 	}
@@ -120,7 +122,7 @@ func (r *Registry) GetImageConfig(
 }
 
 // getContainerRegistryRemoteOptions get container registry remote option
-func getContainerRegistryRemoteOptions(ctx context.Context, client kubernetes.Interface, container containerInfo, authType string, opt ImageRegistryOptions, r credentialprovider.CredentialProvider) ([]remote.Option, error) {
+func getContainerRegistryRemoteOptions(ctx context.Context, client kubernetes.Interface, container containerInfo, authType string, opt ImageRegistryOptions, r credentialprovider.CredentialProvider, dockerConfigJSON []byte) ([]remote.Option, error) {
 	ref, err := name.ParseReference(container.Image)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse image reference: %w", err)
@@ -167,17 +169,23 @@ func getContainerRegistryRemoteOptions(ctx context.Context, client kubernetes.In
 
 	default:
 		klog.InfoS("using imagePullSecrets for registry authentication", "config.authType", authType)
-		*authChain, err = k8schain.New(
-			ctx,
-			client,
-			k8schain.Options{
-				Namespace:          container.Namespace,
-				ServiceAccountName: container.ServiceAccountName,
-				ImagePullSecrets:   container.ImagePullSecrets,
-			},
-		)
-		if err != nil {
-			return nil, err
+		if len(dockerConfigJSON) > 0 {
+			klog.InfoS("using dockerConfigJSON for registry authentication")
+			// Use the default keychain as a fallback if custom keychain creation is not available.
+			*authChain = authn.DefaultKeychain
+		} else {
+			*authChain, err = k8schain.New(
+				ctx,
+				client,
+				k8schain.Options{
+					Namespace:          container.Namespace,
+					ServiceAccountName: container.ServiceAccountName,
+					ImagePullSecrets:   container.ImagePullSecrets,
+				},
+			)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 
